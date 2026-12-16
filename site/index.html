@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Showcase analytics report (simulated data)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="viz-root">
+<main>
+  <p class="banner" id="banner">Simulated data</p>
+  <h1>Who uses the showcase site, and do they come back?</h1>
+  <p class="lead" id="lead"></p>
+
+  <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+
+  <section>
+    <h2>Funnel: first page to "Try it here"</h2>
+    <p class="note">Each bar counts visitors (anonymous ids), not page views. A visitor counts once a step happens in any of their visits.</p>
+    <div id="funnel" class="hbars"></div>
+  </section>
+
+  <section>
+    <h2>Weekly retention</h2>
+    <p class="note">Rows are the week a visitor was first seen (weeks start on Monday). Each cell is how many of them came back that many weeks later.</p>
+    <div class="scroll"><table id="retention" class="retention"></table></div>
+  </section>
+
+  <section>
+    <h2>Page views per week</h2>
+    <div id="weekly" class="vbars" role="img"></div>
+    <details><summary>Show as a table</summary><table id="weekly-table" class="plain"></table></details>
+  </section>
+
+  <div class="two">
+    <section>
+      <h2>Most started demos</h2>
+      <div id="demos" class="hbars small"></div>
+    </section>
+    <section>
+      <h2>Filters used on the first page</h2>
+      <div id="filters" class="hbars small"></div>
+    </section>
+  </div>
+
+  <section>
+    <h2>Page views by language</h2>
+    <div id="langs" class="hbars small"></div>
+  </section>
+
+  <section>
+    <h2>What the site sends</h2>
+    <p id="privacy-text"></p>
+    <details><summary>Every property name that arrived</summary><p id="keys" class="mono"></p></details>
+    <details><summary>One event exactly as it arrived</summary><pre id="sample" class="mono"></pre></details>
+  </section>
+
+  <section>
+    <h2>Where these numbers come from</h2>
+    <p id="source-text"></p>
+  </section>
+</main>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="data/data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
