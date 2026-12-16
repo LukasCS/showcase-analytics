@@ -1,3 +1,7 @@
+PASS  no attribution or co-author lines in any file
+PASS  no e-mail address in the files but the commit author's (and example.com test addresses)
+PASS  every commit authored and committed by LukasCS <212008074+LukasCS@users.noreply.github.com>  (7 commits)
+PASS  no attribution lines in commit messages
 PASS  the three patches apply to the showcase at its base commit
 PASS  showcase analytics tests pass on the patched clone  (5 passed)
 PASS  all showcase tests pass on the patched clone  (16 passed)
@@ -25,4 +29,4 @@ PASS  report page opens with no errors
 PASS  report page shows the Simulated data label  (Simulated data: scripted visitors on test pages, not real people)
 PASS  report page draws 4 tiles, 3 funnel steps and 8 retention rows  (4 tiles, 3 steps, 8 rows)
 
-26 of 26 checks passed
+30 of 30 checks passed

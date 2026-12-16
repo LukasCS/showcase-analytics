@@ -61,7 +61,7 @@ All from runs on 16 December 2026, re-measured by `python3 tools/prove.py --reru
 
 | What | Number | Command |
 |---|---|---|
-| Checks passed | 26 of 26 | `python3 tools/see_it_run.py --showcase .upstream/showcase` (`runs/see-it-run-2026-12-16.log`) |
+| Checks passed | 30 of 30 | `python3 tools/see_it_run.py --showcase .upstream/showcase` (`runs/see-it-run-2026-12-16.log`) |
 | Showcase tests with the three patches | 16 of 16 (5 of them for analytics) | same, and `node --test "test/*.test.ts"` in the patched showcase |
 | Scripted actions that arrived as events | 454 of 454 | `python3 tools/prove.py` |
 | Visitors in the simulated export | 120 | `python3 tools/report.py exports/simulated-2026-12-16.csv --source simulated` |

@@ -11,7 +11,7 @@
     kinds: ['tool'],
     stack: ['TypeScript', 'posthog-js', 'Next.js', 'Playwright', 'Python', 'GitHub Actions'],
     live: { url: 'https://lukascs.github.io/showcase-analytics/', label: 'See the report (simulated data)', embed: true },
-    checks: ['see_it_run.py: patches apply and pass, events through the stand-in, no cookies or query strings, nothing sent with Do Not Track or no key, report rebuilt, page in Chromium; 26 of 26 checks.', 'prove.py: every README number re-measured, including a fresh run of the 120 scripted visitors.'],
+    checks: ['see_it_run.py: patches apply and pass, events through the stand-in, no cookies or query strings, nothing sent with Do Not Track or no key, report rebuilt, page in Chromium, commit authors; 30 of 30 checks.', 'prove.py: every README number re-measured, including a fresh run of the 120 scripted visitors.'],
     shots: [
       { file: 'showcase-analytics-1', alt: 'The report, labelled simulated data: 120 visitors, 84.2% opened a project page, 59.2% pressed Try it here, and the weekly retention table.' },
       { file: 'showcase-analytics-2', alt: 'Page views per week, the most started demos and the filters used.' },
