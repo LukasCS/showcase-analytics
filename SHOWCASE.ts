@@ -1,0 +1,20 @@
+  {
+    slug: 'showcase-analytics',
+    row: 82,
+    skill: 'PostHog',
+    name: 'Showcase analytics',
+    tagline: 'PostHog for this site behind one setting, with no personal data, and a funnel and retention report from exported events.',
+    summary: [
+      'posthog-js runs only when the build gets a project key: page views plus two events, "Try it here" pressed and a filter used. No cookies, no person profiles, no session recording, and every address is sent without its query string.',
+      'The report page shows a funnel and weekly retention from a CSV export. Its numbers are simulated: 120 scripted visitors sent their events through the real code to a local stand-in for PostHog, and the page says so.',
+    ],
+    kinds: ['tool'],
+    stack: ['TypeScript', 'posthog-js', 'Next.js', 'Playwright', 'Python', 'GitHub Actions'],
+    live: { url: 'https://lukascs.github.io/showcase-analytics/', label: 'See the report (simulated data)', embed: true },
+    checks: ['see_it_run.py: patches apply and pass, events through the stand-in, no cookies or query strings, nothing sent with Do Not Track or no key, report rebuilt, page in Chromium; 26 of 26 checks.', 'prove.py: every README number re-measured, including a fresh run of the 120 scripted visitors.'],
+    shots: [
+      { file: 'showcase-analytics-1', alt: 'The report, labelled simulated data: 120 visitors, 84.2% opened a project page, 59.2% pressed Try it here, and the weekly retention table.' },
+      { file: 'showcase-analytics-2', alt: 'Page views per week, the most started demos and the filters used.' },
+      { file: 'showcase-analytics-3', alt: 'The report in dark mode: page views by language and the list of what the site sends.' },
+    ],
+  },
