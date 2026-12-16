@@ -1,0 +1,15 @@
+{
+  "name": "showcase-analytics",
+  "private": true,
+  "type": "module",
+  "description": "PostHog for the showcase site behind one setting, checked against a local stand-in server, and a funnel and retention report from exported events.",
+  "scripts": {
+    "pages": "node harness/make_pages.mjs",
+    "bundle": "esbuild harness/entry.ts --bundle --format=iife --minify --define:process.env.NEXT_PUBLIC_POSTHOG_KEY='\"\"' --define:process.env.NEXT_PUBLIC_POSTHOG_HOST='\"\"' --outfile=harness/pages/analytics.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "posthog-js": "1.464.1"
+  }
+}
