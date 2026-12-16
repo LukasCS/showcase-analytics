@@ -22,7 +22,7 @@ EVENTS = {"$pageview", "demo_started", "filter_used"}
 
 def main(record, out):
     rows = []
-    for line in open(record):
+    for line in open(record, encoding="utf-8"):
         event = json.loads(line)["event"]
         if event.get("event") not in EVENTS:
             continue
@@ -38,7 +38,7 @@ def main(record, out):
             "live": "" if live is None else str(live).lower(),
         })
     rows.sort(key=lambda r: r["timestamp"])
-    with open(out, "w", newline="") as f:
+    with open(out, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rows)

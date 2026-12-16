@@ -4,10 +4,11 @@
 // Usage: node harness/make_pages.mjs /path/to/showcase
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const showcase = path.resolve(process.argv[2] ?? '../showcase');
-const { projects, kinds } = await import(path.join(showcase, 'content', 'projects.ts'));
-const out = path.resolve(path.dirname(new URL(import.meta.url).pathname), 'pages');
+const { projects, kinds } = await import(pathToFileURL(path.join(showcase, 'content', 'projects.ts')).href);
+const out = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'pages');
 fs.rmSync(out, { recursive: true, force: true });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const LANGS = ['en', 'fr', 'de', 'pt'];

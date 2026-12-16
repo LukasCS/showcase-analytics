@@ -8,6 +8,7 @@ import csv
 import json
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 LANGS = ("fr", "de", "pt")
 
@@ -119,12 +120,12 @@ def main():
     ap.add_argument("--out", default="site/data/report.json")
     args = ap.parse_args()
     rows = []
-    with open(args.csv, newline="") as f:
+    with open(args.csv, encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             r["_t"] = parse_time(r["timestamp"])
             rows.append(r)
-    report = build(rows, args.source, args.csv.split("/")[-1])
-    with open(args.out, "w") as f:
+    report = build(rows, args.source, Path(args.csv).name)
+    with open(args.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(report, f, indent=1)
         f.write("\n")
     print(f"{report['events']} events, {report['visitors']} visitors -> {args.out}")

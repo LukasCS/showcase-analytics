@@ -17,6 +17,36 @@ import sys
 import tempfile
 from pathlib import Path
 
+# Windows: npm and npx are .cmd files that subprocess finds only by full path, and program
+# output is UTF-8 while Python reads it as the Windows code page by default.
+if sys.platform == "win32":
+    import shutil as _shutil
+    _subprocess_run = subprocess.run
+    _subprocess_popen = subprocess.Popen
+
+    def _win_args(cmd, kw):
+        if isinstance(cmd, (list, tuple)) and cmd and not kw.get("shell"):
+            found = _shutil.which(str(cmd[0]))
+            if found:
+                cmd = [found, *cmd[1:]]
+        if kw.get("text") or kw.get("universal_newlines"):
+            kw.setdefault("encoding", "utf-8")
+            kw.setdefault("errors", "replace")
+        return cmd, kw
+
+    def _run(cmd, *args, **kw):
+        cmd, kw = _win_args(cmd, kw)
+        return _subprocess_run(cmd, *args, **kw)
+
+    class _Popen(_subprocess_popen):
+        def __init__(self, cmd, *args, **kw):
+            cmd, kw = _win_args(cmd, kw)
+            super().__init__(cmd, *args, **kw)
+
+    subprocess.run = _run
+    subprocess.Popen = _Popen
+
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness_lib import NODE_ENV, free_port, node, stand_in  # noqa: E402
 from see_it_run import ALLOWED_KEYS, CAMPAIGN, patched_clone, read_events  # noqa: E402
@@ -40,7 +70,7 @@ def build(clone: Path, env_extra: dict):
 
 
 def text_of(folder: Path, suffix: str):
-    return "".join(p.read_text(errors="replace") for p in folder.rglob(f"*{suffix}"))
+    return "".join(p.read_text(encoding="utf-8", errors="replace") for p in folder.rglob(f"*{suffix}"))
 
 
 def main():
@@ -52,8 +82,8 @@ def main():
         clone = patched_clone(Path(args.showcase), work)
         ci = subprocess.run(["npm", "ci", "--no-audit", "--no-fund"], cwd=clone, env=NODE_ENV, capture_output=True, text=True)
         check("npm ci installs the showcase's own packages from its package-lock.json", ci.returncode == 0, ci.stdout.strip().splitlines()[-1] if ci.stdout.strip() else ci.stderr[-200:])
-        version = json.loads((clone / "node_modules" / "next" / "package.json").read_text())["version"]
-        ph = json.loads((clone / "node_modules" / "posthog-js" / "package.json").read_text())["version"]
+        version = json.loads((clone / "node_modules" / "next" / "package.json").read_text(encoding="utf-8"))["version"]
+        ph = json.loads((clone / "node_modules" / "posthog-js" / "package.json").read_text(encoding="utf-8"))["version"]
         print(f"      next {version}, posthog-js {ph}")
 
         run, pages = build(clone, {})
@@ -82,7 +112,7 @@ def main():
         names = [e["event"].get("event") for e in events]
         check("a visit sends page views, filter_used and demo_started", {"$pageview", "filter_used", "demo_started"} <= set(names),
               f"{len(events)} events: {', '.join(sorted(set(n for n in names if n)))}")
-        posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open()) if p["path"].startswith("/ingest")] if rec.with_suffix(".paths.jsonl").exists() else []
+        posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open(encoding="utf-8")) if p["path"].startswith("/ingest")] if rec.with_suffix(".paths.jsonl").exists() else []
         endpoints = {p["path"].split("?")[0] for p in posts}
         check("every request to PostHog goes to the event endpoint only", endpoints == {"/ingest/e/"}, ", ".join(sorted(endpoints)))
         check("no cookies in the browser and none sent", seen.get("cookies") == 0 and not any(p.get("cookie") for p in posts), f"{seen.get('cookies')} cookies")
@@ -106,7 +136,7 @@ def main():
                 run = node("tools/visit_checks.mjs", mode, base)
             seen = json.loads(run.stdout.strip().splitlines()[-1]) if run.returncode == 0 and run.stdout.strip() else {}
             paths = rec.with_suffix(".paths.jsonl")
-            posts = [p for p in map(json.loads, paths.open()) if p["path"].startswith("/ingest")] if paths.exists() else []
+            posts = [p for p in map(json.loads, paths.open(encoding="utf-8")) if p["path"].startswith("/ingest")] if paths.exists() else []
             outside = [r for r in seen.get("requests", []) if "posthog" in r.lower()]
             ok = run.returncode == 0 and not posts and not read_events(rec) and not outside
             if mode == "off":

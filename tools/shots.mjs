@@ -1,7 +1,8 @@
 // Screenshots of the report page (1280x800), light and dark, opened from the disk. Usage: node tools/shots.mjs
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-const base = 'file://' + path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'site', 'index.html');
+const base = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', 'index.html')).href;
 const browser = await chromium.launch();
 const shots = [
   ['shots/showcase-analytics-1.png', 'light', 0],

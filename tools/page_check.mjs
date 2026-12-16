@@ -1,7 +1,8 @@
 // Opens site/index.html from the disk (no server), as a visitor would see it on GitHub Pages, and reports what it drew.
 import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
-const file = 'file://' + path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'site', 'index.html');
+const file = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', 'index.html')).href;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errors = [];

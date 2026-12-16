@@ -48,7 +48,7 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
     def note(self, method, cookies=None):
-        with LOCK, open(self.server.paths_file, "a") as f:
+        with LOCK, open(self.server.paths_file, "a", encoding="utf-8", newline="\n") as f:
             f.write(json.dumps({"method": method, "path": self.path, "cookie": self.headers.get("Cookie")}) + "\n")
 
     def do_GET(self):
@@ -87,7 +87,7 @@ class Handler(SimpleHTTPRequestHandler):
                 events = decode_body(raw, parse_qs(parts.query), self.headers.get("Content-Type", ""))
             except Exception as exc:  # keep the raw body so a failed decode can be looked at
                 events = [{"decode_error": str(exc), "raw_base64": base64.b64encode(raw[:2000]).decode()}]
-            with LOCK, open(self.server.record, "a") as f:
+            with LOCK, open(self.server.record, "a", encoding="utf-8", newline="\n") as f:
                 for event in events:
                     f.write(json.dumps({"endpoint": parts.path, "event": event}) + "\n")
         self.send_response(200)

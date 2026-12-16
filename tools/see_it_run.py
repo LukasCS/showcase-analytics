@@ -23,6 +23,36 @@ from pathlib import Path
 
 from harness_lib import NODE_ENV, ROOT, node, stand_in
 
+# Windows: npm and npx are .cmd files that subprocess finds only by full path, and program
+# output is UTF-8 while Python reads it as the Windows code page by default.
+if sys.platform == "win32":
+    import shutil as _shutil
+    _subprocess_run = subprocess.run
+    _subprocess_popen = subprocess.Popen
+
+    def _win_args(cmd, kw):
+        if isinstance(cmd, (list, tuple)) and cmd and not kw.get("shell"):
+            found = _shutil.which(str(cmd[0]))
+            if found:
+                cmd = [found, *cmd[1:]]
+        if kw.get("text") or kw.get("universal_newlines"):
+            kw.setdefault("encoding", "utf-8")
+            kw.setdefault("errors", "replace")
+        return cmd, kw
+
+    def _run(cmd, *args, **kw):
+        cmd, kw = _win_args(cmd, kw)
+        return _subprocess_run(cmd, *args, **kw)
+
+    class _Popen(_subprocess_popen):
+        def __init__(self, cmd, *args, **kw):
+            cmd, kw = _win_args(cmd, kw)
+            super().__init__(cmd, *args, **kw)
+
+    subprocess.run = _run
+    subprocess.Popen = _Popen
+
+
 BASE_COMMIT = "d8091ceba463c9366dc8334eadf2c0ff40befb5f"
 ALLOWED_KEYS = {
     "$browser", "$browser_language", "$browser_language_prefix", "$browser_version", "$config_defaults",
@@ -40,18 +70,18 @@ results = []
 
 
 def check(name, ok, detail=""):
-    results.append(ok)
+    results.append(bool(ok))
     print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""), flush=True)
     return ok
 
 
 def read_events(record: Path):
-    return [json.loads(line) for line in record.open()] if record.exists() else []
+    return [json.loads(line) for line in record.open(encoding="utf-8")] if record.exists() else []
 
 
 def patched_clone(showcase: Path, work: Path):
     target = work / "showcase"
-    subprocess.run(["git", "clone", "-q", "--no-checkout", str(showcase), str(target)], check=True)
+    subprocess.run(["git", "clone", "-q", "-c", "core.autocrlf=false", "--no-checkout", str(showcase), str(target)], check=True)  # files byte for byte, also where Git turns LF into CRLF (Windows)
     subprocess.run(["git", "-C", str(target), "checkout", "-q", BASE_COMMIT], check=True)
     subprocess.run(["git", "-C", str(target), "-c", "user.name=LukasCS", "-c", "user.email=212008074+LukasCS@users.noreply.github.com", "am", "-q",
                     *sorted(str(p) for p in (ROOT / "showcase-patch").glob("*.patch"))], check=True)
@@ -71,9 +101,9 @@ def repo_files():
 
 def repo_checks():
     words = ["Co-" + "Authored-By", "Generated " + "with", "Clau" + "de", "Anthro" + "pic"]
-    hits = [f"{p.relative_to(ROOT)}: {w}" for p in repo_files() for w in words if w.lower() in p.read_text(errors="replace").lower()]
+    hits = [f"{p.relative_to(ROOT)}: {w}" for p in repo_files() for w in words if w.lower() in p.read_text(encoding="utf-8", errors="replace").lower()]
     check("no attribution or co-author lines in any file", not hits, "; ".join(hits[:3]))
-    mails = {m for p in repo_files() for m in re.findall(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+", p.read_text(errors="replace"))}
+    mails = {m for p in repo_files() for m in re.findall(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)+", p.read_text(encoding="utf-8", errors="replace"))}
     other = sorted(m for m in mails if not ALLOWED_MAIL.match(m) and not m.split("@")[1][0].isdigit())
     check("no e-mail address in the files but the commit author's (and example.com test addresses)", not other, ", ".join(other[:5]))
     if (ROOT / ".git").exists():
@@ -98,13 +128,13 @@ def main():
         clone = patched_clone(showcase, work)
         check("the three patches apply to the showcase at its base commit", (clone / "lib" / "analytics.ts").exists())
         test = subprocess.run(["node", "--test", "test/analytics.test.ts"], cwd=clone, capture_output=True, text=True)
-        passed = re.search(r"# pass (\d+)", test.stdout)
-        failed = re.search(r"# fail (\d+)", test.stdout)
+        passed = re.search(r"(?:#|\u2139) pass (\d+)", test.stdout)
+        failed = re.search(r"(?:#|\u2139) fail (\d+)", test.stdout)
         check("showcase analytics tests pass on the patched clone", test.returncode == 0 and failed and failed.group(1) == "0",
               f"{passed.group(1) if passed else '?'} passed")
         full = subprocess.run(["node", "--test", *sorted(str(p.relative_to(clone)) for p in (clone / "test").glob("*.test.ts"))],
                               cwd=clone, capture_output=True, text=True)
-        fp = re.search(r"# pass (\d+)", full.stdout)
+        fp = re.search(r"(?:#|\u2139) pass (\d+)", full.stdout)
         check("all showcase tests pass on the patched clone", full.returncode == 0, f"{fp.group(1) if fp else '?'} passed")
         check("harness/showcase-lib/analytics.ts is the patched file, unchanged",
               filecmp.cmp(clone / "lib" / "analytics.ts", ROOT / "harness" / "showcase-lib" / "analytics.ts", shallow=False))
@@ -114,7 +144,7 @@ def main():
         bundle = subprocess.run(["npm", "run", "-s", "bundle"], cwd=ROOT, env=NODE_ENV, capture_output=True, text=True)
         js = (ROOT / "harness" / "pages" / "analytics.js")
         check("analytics bundle built with esbuild", bundle.returncode == 0 and js.exists(), f"{js.stat().st_size if js.exists() else 0} bytes")
-        text = js.read_text() if js.exists() else ""
+        text = js.read_text(encoding="utf-8") if js.exists() else ""
         check("bundle holds the patched options (session recording off, person profiles never)",
               "disable_session_recording" in text and '"never"' in text)
 
@@ -126,7 +156,7 @@ def main():
         names = [e["event"].get("event") for e in events]
         check("a visit sends page views, filter_used and demo_started", {"$pageview", "filter_used", "demo_started"} <= set(names),
               f"{len(events)} events: {', '.join(sorted(set(names)))}")
-        posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open()) if p["path"].startswith("/ingest")]
+        posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open(encoding="utf-8")) if p["path"].startswith("/ingest")]
         endpoints = {p["path"].split("?")[0] for p in posts}
         check("every request to PostHog goes to the event endpoint only (no recording, flags or config calls)",
               endpoints == {"/ingest/e/"}, ", ".join(sorted(endpoints)))
@@ -153,7 +183,7 @@ def main():
             with stand_in(rec, key) as base:
                 run = node("tools/visit_checks.mjs", mode, base)
             seen = json.loads(run.stdout.strip().splitlines()[-1]) if run.returncode == 0 else {}
-            posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open()) if p["path"].startswith("/ingest")]
+            posts = [p for p in map(json.loads, rec.with_suffix(".paths.jsonl").open(encoding="utf-8")) if p["path"].startswith("/ingest")]
             ok = run.returncode == 0 and not posts and not read_events(rec)
             if mode == "off":
                 ok = ok and seen.get("firstId") is None
@@ -166,9 +196,9 @@ def main():
         rep = work / "report.json"
         subprocess.run([sys.executable, str(ROOT / "tools" / "report.py"), str(committed_csv), "--source", "simulated", "--out", str(rep)], check=True, capture_output=True)
         check("site/data/report.json rebuilds exactly from the CSV", filecmp.cmp(rep, ROOT / "site" / "data" / "report.json", shallow=False))
-        before = (ROOT / "site" / "data" / "data.js").read_text()
+        before = (ROOT / "site" / "data" / "data.js").read_text(encoding="utf-8")
         subprocess.run([sys.executable, str(ROOT / "tools" / "build_site.py")], check=True, capture_output=True)
-        check("site/data/data.js rebuilds exactly", (ROOT / "site" / "data" / "data.js").read_text() == before)
+        check("site/data/data.js rebuilds exactly", (ROOT / "site" / "data" / "data.js").read_text(encoding="utf-8") == before)
 
         page = node("tools/page_check.mjs")
         lines = [l for l in page.stdout.splitlines() if l.strip()]

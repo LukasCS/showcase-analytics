@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def privacy_summary(record: Path):
-    events = [json.loads(line) for line in record.open()]
+    events = [json.loads(line) for line in record.open(encoding="utf-8")]
     keys = Counter()
     addresses_with_query = 0
     addresses = 0
@@ -26,7 +26,7 @@ def privacy_summary(record: Path):
                 if "?" in value or "#" in value:
                     addresses_with_query += 1
     sample = next(r["event"] for r in events if r["event"].get("event") == "demo_started")
-    paths = [json.loads(line) for line in record.with_suffix(".paths.jsonl").open()]
+    paths = [json.loads(line) for line in record.with_suffix(".paths.jsonl").open(encoding="utf-8")]
     return {
         "events": len(events),
         "endpoints": dict(endpoints),
@@ -43,10 +43,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--record", default=str(ROOT / "runs" / "events.jsonl"))
     args = ap.parse_args()
-    report = json.loads((ROOT / "site" / "data" / "report.json").read_text())
+    report = json.loads((ROOT / "site" / "data" / "report.json").read_text(encoding="utf-8"))
     data = {"report": report, "privacy": privacy_summary(Path(args.record))}
     out = ROOT / "site" / "data" / "data.js"
-    out.write_text("window.REPORT_DATA = " + json.dumps(data, indent=1) + ";\n")
+    out.write_text("window.REPORT_DATA = " + json.dumps(data, indent=1) + ";\n", encoding="utf-8", newline="\n")
     print(f"wrote {out.relative_to(ROOT)}: {report['events']} events, {len(data['privacy']['property_keys'])} property names")
 
 
