@@ -1,4 +1,4 @@
-// Single visits used by tools/see_it_run.py. Prints one JSON object with what each visit saw.
+// Single visits used by tools/see_it_run.py and tools/showcase_build_check.py. Prints one JSON object with what each visit saw.
 // Usage: node tools/visit_checks.mjs <mode> <base>
 //   normal : two visits from one browser, the first with a query string (an e-mail address in it) and a referrer
 //   bot    : the default headless browser, which posthog-js treats as a bot
@@ -19,9 +19,11 @@ page.on('pageerror', (e) => errors.push(e.message));
 const storedId = () => page.evaluate(() => { const k = Object.keys(localStorage).find((x) => x.startsWith('ph_')); return k ? JSON.parse(localStorage[k]).distinct_id : null; });
 
 await page.goto(`${base}/?utm_source=newsletter&email=someone%40example.com#top`, { referer: 'https://news.example.org/post?id=7' });
-await page.click('button:text-is("game")');
+// "game" on the test pages, "Games" on the showcase's own English page.
+await page.click('button:text-is("game"), button:text-is("Games")');
 await page.goto(`${base}/projects/login-lab/?ref=abc`);
-const demo = await page.$('[data-demo]');
+// data-demo on the test pages, the start button of the showcase's Demo section on its own pages.
+const demo = await page.$('[data-demo], .demo-off button');
 if (demo) await demo.click();
 const firstId = await storedId();
 await page.goto('about:blank');

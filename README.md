@@ -51,6 +51,7 @@ keys; the check in `tools/see_it_run.py` uses an address with an e-mail address 
 npm ci && npx playwright install chromium
 git clone https://github.com/LukasCS/showcase .upstream/showcase
 python3 tools/see_it_run.py --showcase .upstream/showcase    # every check, exit 0 = all pass
+python3 tools/showcase_build_check.py --showcase .upstream/showcase   # builds the real site with the patches and checks it
 python3 tools/run_simulation.py                               # the 120 visitors again: runs/, exports/, site/data/
 ```
 
@@ -62,6 +63,7 @@ All from runs on 16 December 2026, re-measured by `python3 tools/prove.py --reru
 | What | Number | Command |
 |---|---|---|
 | Checks passed | 30 of 30 | `python3 tools/see_it_run.py --showcase .upstream/showcase` (`runs/see-it-run-2026-12-16.log`) |
+| The showcase's own site built with the three patches (Next.js static export, checked in Chromium) | 263 pages, 18 of 18 checks passed | `python3 tools/showcase_build_check.py --showcase .upstream/showcase` (`runs/showcase-build-2026-12-16.log`) |
 | Showcase tests with the three patches | 16 of 16 (5 of them for analytics) | same, and `node --test "test/*.test.ts"` in the patched showcase |
 | Scripted actions that arrived as events | 454 of 454 | `python3 tools/prove.py` |
 | Visitors in the simulated export | 120 | `python3 tools/report.py exports/simulated-2026-12-16.csv --source simulated` |
@@ -89,10 +91,18 @@ Python 3.13.18. The showcase at commit `d8091ce` (Next.js 16.5.1, React 19.3.1).
   "Discard client IP data", set the showcase repository variable `POSTHOG_KEY` to the project key, then after some
   weeks run the query in `tools/export_events.py` in PostHog's SQL editor, export CSV and run
   `python3 tools/report.py <file>.csv --source posthog-export`.
-- **The showcase's own Next.js build with the patch.** Its packages (`npm ci` in the showcase) were not installed
-  here, so the patched site itself was not built or opened; the test pages stand in for it. Its tests, which need no
-  packages, were run.
 - **Firefox and WebKit.** Only Chromium was used.
+
+## The real site, built
+
+`tools/showcase_build_check.py` installs the showcase's own packages (`npm ci`), builds the site twice with
+`npm run build`, and opens the built pages in Chromium against the local stand-in. With no key, the built pages hold no
+project key, send nothing and store no id. With a test key, a visit (home page with an e-mail address in its query
+string, the Games filter, a project page and its "Try it here" button, a German page) sends page views, `filter_used`
+and `demo_started` to the event endpoint only, with the same checks as above: no cookies, no query strings, no campaign
+parameters, only known property names, nothing from an automated-looking browser or with Do Not Track. The "Try it
+here" frames load the live demos from lukascs.github.io, which the network where this ran does not allow; that does
+not touch PostHog.
 
 ## How the test pages differ from the real site
 

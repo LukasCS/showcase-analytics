@@ -6,7 +6,8 @@ and records every request that posthog-js sends. It decodes the body the way pos
 Every request path is also logged, so a check can show that nothing else was asked for (no session
 recording, no feature flags, no surveys).
 
-Usage: python3 standin/capture_server.py --port 8082 --record runs/events.jsonl [--key phc_...]
+Usage: python3 standin/capture_server.py --port 8082 --record runs/events.jsonl [--key phc_...] [--pages DIR]
+--pages serves another folder in place of harness/pages, such as the showcase's own build (out/).
 """
 import argparse
 import base64
@@ -41,7 +42,7 @@ def decode_body(raw: bytes, query: dict, content_type: str):
 
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(PAGES), **kwargs)
+        super().__init__(*args, directory=str(self.server_pages), **kwargs)
 
     def log_message(self, fmt, *args):
         pass
@@ -101,7 +102,9 @@ def main():
     ap.add_argument("--port", type=int, default=8082)
     ap.add_argument("--record", default="runs/events.jsonl")
     ap.add_argument("--key", default="")
+    ap.add_argument("--pages", default=str(PAGES))
     args = ap.parse_args()
+    Handler.server_pages = Path(args.pages)
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     server.key = args.key
     server.record = Path(args.record)

@@ -5,6 +5,7 @@ PASS  pressed "Try it here": README says 59.2%, measured 59.2%
 PASS  came back the next week: README says (42, 108, '38.9%'), measured (42, 108, '38.9%')
 PASS  scripted actions that arrived as events: README says 454 of 454, measured 454 of 454
 PASS  arrived events match the actions by type: README says True, measured True
+PASS  showcase's own build with the patches (pages, checks): README says ('263 pages', '18 of 18'), measured ('263 pages', '18 of 18')
 PASS  showcase tests with the patches: README says 16 of 16, measured 16 of 16
 PASS  a fresh run of the 120 scripted visitors gives the same report: README says True, measured True
 

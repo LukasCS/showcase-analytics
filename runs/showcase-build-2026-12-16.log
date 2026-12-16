@@ -1,0 +1,24 @@
+# command: PLAYWRIGHT_BROWSERS_PATH=~/.cache/ms-playwright python3 tools/showcase_build_check.py --showcase <clone of LukasCS/showcase at d8091ce>
+# run: 2026-12-16, Node v22.23.5, Python 3.13.18, Chromium 160.0.8195.19
+# note: the four 'Try it here' iframes asked for lukascs.github.io, which this machine's network does not allow; those are the live demos, not PostHog.
+PASS  npm ci installs the showcase's own packages from its package-lock.json  (added 43 packages in 9s)
+      next 16.5.1, posthog-js 1.464.1
+PASS  npm run build with no key (analytics off)  (263 HTML pages)
+PASS  the build with no key holds no project key
+PASS  npm run build with a test key pointing at the local stand-in  (263 HTML pages)
+PASS  the build with the key holds the key, session recording off and person profiles never
+PASS  the built pages open and the visit script runs (home, a filter, a project page, Try it here, a German page)
+PASS  a visit sends page views, filter_used and demo_started  (5 events: $pageview, demo_started, filter_used)
+PASS  every request to PostHog goes to the event endpoint only  (/ingest/e/)
+PASS  no cookies in the browser and none sent  (0 cookies)
+PASS  the anonymous id stays the same on a second visit
+PASS  no property holds an address with a query string or fragment
+PASS  no e-mail address anywhere in the events
+PASS  no campaign parameters
+PASS  only known property names
+PASS  no person data and session recording disabled
+PASS  an automated-looking browser sends nothing  (0 requests to the stand-in's PostHog address, 0 to a posthog.com address)
+PASS  a browser that says Do Not Track sends nothing  (0 requests to the stand-in's PostHog address, 0 to a posthog.com address)
+PASS  the build with no key sends nothing and stores no id  (0 requests to the stand-in's PostHog address, 0 to a posthog.com address)
+
+18 of 18 checks passed

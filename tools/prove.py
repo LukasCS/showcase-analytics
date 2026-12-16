@@ -23,6 +23,7 @@ README_CLAIMS = {
     "opened_project_share": "84.2%",
     "demo_share": "59.2%",
     "next_week": (42, 108, "38.9%"),
+    "showcase_build": ("263 pages", "18 of 18"),
 }
 ok_all = True
 
@@ -66,6 +67,12 @@ def main():
     claim("scripted actions that arrived as events", f"{sent} of {sent}", f"{got} of {sent}")
     claim("arrived events match the actions by type", True,
           actions["pageview"] == arrived["$pageview"] and actions["demo_started"] == arrived["demo_started"] and actions["filter_used"] == arrived["filter_used"])
+
+    build_log = (ROOT / "runs" / "showcase-build-2026-12-16.log").read_text()
+    pages = re.search(r"build with a test key pointing at the local stand-in\s+\((\d+) HTML pages\)", build_log)
+    checks = re.search(r"(\d+) of (\d+) checks passed", build_log)
+    claim("showcase's own build with the patches (pages, checks)", README_CLAIMS["showcase_build"],
+          (f"{pages.group(1)} pages" if pages else None, f"{checks.group(1)} of {checks.group(2)}" if checks else None))
 
     if args.showcase:
         with tempfile.TemporaryDirectory() as tmp:

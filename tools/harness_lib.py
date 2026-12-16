@@ -20,11 +20,11 @@ def free_port():
 
 
 @contextlib.contextmanager
-def stand_in(record: Path, key: str):
-    port = free_port()
+def stand_in(record: Path, key: str, pages: Path | None = None, port: int | None = None):
+    port = port or free_port()
     for f in (record, record.with_suffix(".paths.jsonl")):
         f.unlink(missing_ok=True)
-    proc = subprocess.Popen([sys.executable, str(ROOT / "standin" / "capture_server.py"), "--port", str(port), "--record", str(record), "--key", key],
+    proc = subprocess.Popen([sys.executable, str(ROOT / "standin" / "capture_server.py"), "--port", str(port), "--record", str(record), "--key", key, *(["--pages", str(pages)] if pages else [])],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(50):
         with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), timeout=0.2):
