@@ -1,0 +1,8 @@
+visitors 120, visits 207, actions logged to /root/r26/proj/82-posthog-analytics/runs/sim-actions.jsonl
+454 events written to /root/r26/proj/82-posthog-analytics/exports/simulated-2026-12-16.csv
+454 events, 120 visitors -> /root/r26/proj/82-posthog-analytics/site/data/report.json
+  Visited any page: 120 (100.0%)
+  Opened a project page: 101 (84.2%)
+  Pressed Try it here: 71 (59.2%)
+  came back the next week: 42 of 108 (38.9%)
+wrote site/data/data.js: 454 events, 46 property names
