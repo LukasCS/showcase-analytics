@@ -1,0 +1,453 @@
+From 2cbedea2b9b79c67b2fcf827b918eb6de9d807cf Mon Sep 17 00:00:00 2001
+From: LukasCS <212008074+LukasCS@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 17:42:32 +0000
+Subject: [PATCH 1/3] Analytics behind one setting: posthog-js with two events,
+ no session recording, no personal data
+
+---
+ components/analytics.tsx    |  29 +++++++++
+ components/demo.tsx         |  13 +++-
+ components/project-grid.tsx |   3 +
+ components/project-page.tsx |   2 +-
+ components/site.tsx         |   2 +
+ lib/analytics.ts            |  62 ++++++++++++++++++
+ package-lock.json           | 125 ++++++++++++++++++++++++++++++++++++
+ package.json                |   1 +
+ test/analytics.test.ts      |  35 ++++++++++
+ 9 files changed, 269 insertions(+), 3 deletions(-)
+ create mode 100644 components/analytics.tsx
+ create mode 100644 lib/analytics.ts
+ create mode 100644 test/analytics.test.ts
+
+diff --git a/components/analytics.tsx b/components/analytics.tsx
+new file mode 100644
+index 0000000..632da79
+--- /dev/null
++++ b/components/analytics.tsx
+@@ -0,0 +1,29 @@
++'use client';
++
++import { useEffect } from 'react';
++import { analyticsEnabled, POSTHOG_KEY, POSTHOG_OPTIONS } from '@/lib/analytics';
++
++type Capture = (event: string, properties: Record<string, string | boolean | null>) => void;
++let capture: Capture | null = null;
++
++/** Sends one of the events in lib/analytics.ts. Does nothing when analytics is off or not loaded yet. */
++export function track(event: string, properties: Record<string, string | boolean | null>) {
++  capture?.(event, properties);
++}
++
++/** Starts PostHog once per page load, only when the build was given a key. */
++export function Analytics() {
++  useEffect(() => {
++    if (!analyticsEnabled(POSTHOG_KEY)) return;
++    let cancelled = false;
++    import('posthog-js').then(({ default: posthog }) => {
++      if (cancelled || posthog.__loaded) return;
++      posthog.init(POSTHOG_KEY, POSTHOG_OPTIONS);
++      capture = (event, properties) => posthog.capture(event, properties);
++    });
++    return () => {
++      cancelled = true;
++    };
++  }, []);
++  return null;
++}
+diff --git a/components/demo.tsx b/components/demo.tsx
+index 57bf037..acb48f9 100644
+--- a/components/demo.tsx
++++ b/components/demo.tsx
+@@ -1,6 +1,8 @@
+ 'use client';
+ 
+ import { useState } from 'react';
++import { track } from '@/components/analytics';
++import { EVENTS } from '@/lib/analytics';
+ 
+ export type DemoLabels = { title: string; stop: string; start: string; loadsFrom: string; iframeTitle: string };
+ 
+@@ -8,7 +10,7 @@ export type DemoLabels = { title: string; stop: string; start: string; loadsFrom
+  * The live project inside this page. It is loaded only when the reader asks for it: twelve shaders or a
+  * sand simulation should not start running because somebody scrolled past.
+  */
+-export function Demo({ url, labels }: { url: string; labels: DemoLabels }) {
++export function Demo({ url, labels, slug }: { url: string; labels: DemoLabels; slug?: string }) {
+   const [running, setRunning] = useState(false);
+   return (
+     <section className="demo" aria-labelledby="demo-title">
+@@ -24,7 +26,14 @@ export function Demo({ url, labels }: { url: string; labels: DemoLabels }) {
+         <iframe src={url} title={labels.iframeTitle} loading="lazy" allow="autoplay; fullscreen" />
+       ) : (
+         <div className="demo-off">
+-          <button type="button" className="button" onClick={() => setRunning(true)}>
++          <button
++            type="button"
++            className="button"
++            onClick={() => {
++              setRunning(true);
++              if (slug) track(EVENTS.demoStarted, { slug });
++            }}
++          >
+             {labels.start}
+           </button>
+           <p>
+diff --git a/components/project-grid.tsx b/components/project-grid.tsx
+index f471a32..85947e5 100644
+--- a/components/project-grid.tsx
++++ b/components/project-grid.tsx
+@@ -2,9 +2,11 @@
+ 
+ import { type ReadonlyURLSearchParams, usePathname, useSearchParams } from 'next/navigation';
+ import { useEffect, useState } from 'react';
++import { track } from '@/components/analytics';
+ import { Grid } from '@/components/cards';
+ import { fill, type Lang } from '@/content/i18n/langs';
+ import { type Kind, kinds, type Project } from '@/content/projects';
++import { EVENTS } from '@/lib/analytics';
+ 
+ type Filter = { kind: Kind | null; onlyLive: boolean };
+ export type GridLabels = {
+@@ -41,6 +43,7 @@ export function ProjectGrid({ lang, all, labels }: { lang: Lang; all: Project[];
+     setFilter(next);
+     const query = new URLSearchParams({ ...(next.kind ? { kind: next.kind } : {}), ...(next.onlyLive ? { live: '1' } : {}) }).toString();
+     window.history.replaceState(null, '', query ? `${base}${pathname}?${query}` : `${base}${pathname}`);
++    track(EVENTS.filterUsed, { kind: next.kind, live: next.onlyLive });
+   };
+ 
+   return (
+diff --git a/components/project-page.tsx b/components/project-page.tsx
+index a4b1221..9d3f79e 100644
+--- a/components/project-page.tsx
++++ b/components/project-page.tsx
+@@ -54,7 +54,7 @@ export function ProjectPage({ lang, slug }: { lang: Lang; slug: string }) {
+         </a>
+       </p>
+ 
+-      {project.live?.embed && <Demo url={project.live.url} labels={demo} />}
++      {project.live?.embed && <Demo url={project.live.url} labels={demo} slug={project.slug} />}
+ 
+       <div className="columns">
+         <section aria-labelledby="what">
+diff --git a/components/site.tsx b/components/site.tsx
+index 89bf0e9..09cb0f2 100644
+--- a/components/site.tsx
++++ b/components/site.tsx
+@@ -3,6 +3,7 @@ import Link from 'next/link';
+ import type { ReactNode } from 'react';
+ import { DICTS, fill, type Lang, LANGS, prefix } from '@/content/i18n';
+ import { GITHUB, PLANNED, projects } from '@/content/projects';
++import { Analytics } from './analytics';
+ import { LangSwitch } from './lang-switch';
+ 
+ export const SITE = 'https://lukascs.github.io/showcase/';
+@@ -57,6 +58,7 @@ export function Site({ lang, children }: { lang: Lang; children: ReactNode }) {
+             {ui['foot.builtWith']} <a href={`${GITHUB}/showcase`}>{ui['foot.source']}</a>
+           </p>
+         </footer>
++        <Analytics />
+       </body>
+     </html>
+   );
+diff --git a/lib/analytics.ts b/lib/analytics.ts
+new file mode 100644
+index 0000000..e964652
+--- /dev/null
++++ b/lib/analytics.ts
+@@ -0,0 +1,62 @@
++// Product analytics with PostHog, off unless one build setting is given: NEXT_PUBLIC_POSTHOG_KEY.
++// With the setting empty, the built pages hold no PostHog call and the browser never asks for the PostHog code.
++// Nothing here reads a name, an e-mail address or any text a visitor types, and session recording is off.
++
++/** The project API key of the PostHog project (public by design: it can only send events). Empty means off. */
++export const POSTHOG_KEY = process.env.NEXT_PUBLIC_POSTHOG_KEY ?? '';
++/** Where events go. The free PostHog cloud in the US unless the build says otherwise. */
++export const POSTHOG_HOST = process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com';
++
++export const analyticsEnabled = (key: string = POSTHOG_KEY) => /^phc_[A-Za-z0-9]+$/.test(key);
++
++/** The events the site sends besides page views. Each carries only the names below, never free text. */
++export const EVENTS = {
++  demoStarted: 'demo_started', // "Try it here" pressed on a project page: { slug }
++  filterUsed: 'filter_used', // a filter button on the first page: { kind, live }
++} as const;
++
++/** Keeps the path of an address and drops the query string and the fragment, which could carry anything. */
++export function cleanUrl(value: unknown): unknown {
++  if (typeof value !== 'string') return value;
++  try {
++    const url = new URL(value);
++    return `${url.origin}${url.pathname}`;
++  } catch {
++    return value.split(/[?#]/)[0];
++  }
++}
++
++const URL_PROPERTIES = ['$current_url', '$pathname', '$referrer', '$initial_current_url', '$prev_pageview_pathname'];
++
++/** Removes query strings from every address in an event before it leaves the browser. */
++export function beforeSend<T extends { properties?: Record<string, unknown> } | null>(event: T): T {
++  if (event?.properties) for (const key of URL_PROPERTIES) if (key in event.properties) event.properties[key] = cleanUrl(event.properties[key]);
++  return event;
++}
++
++/** The options for posthog.init(). Every one of them is checked in test/analytics.test.ts. */
++export const POSTHOG_OPTIONS = {
++  api_host: POSTHOG_HOST,
++  person_profiles: 'never', // anonymous events only: no person records, no identify()
++  persistence: 'localStorage', // no cookies; a random id in this browser so returning visits can be counted
++  respect_dnt: true, // a browser that sends Do Not Track sends nothing
++  capture_pageview: 'history_change', // one page view per page, also for client-side navigation
++  capture_pageleave: false,
++  autocapture: false, // no clicks or text read from the page; only the page views and the two events above
++  disable_session_recording: true,
++  disable_surveys: true,
++  disable_product_tours: true,
++  disable_conversations: true,
++  disable_web_experiments: true,
++  capture_heatmaps: false,
++  capture_dead_clicks: false,
++  capture_exceptions: false,
++  capture_performance: false,
++  advanced_disable_flags: true, // no feature flags or remote configuration
++  disable_external_dependency_loading: true, // no further scripts from PostHog
++  save_referrer: false,
++  save_campaign_params: false,
++  mask_all_text: true,
++  mask_all_element_attributes: true,
++  before_send: beforeSend,
++} as const;
+diff --git a/package-lock.json b/package-lock.json
+index f3caa87..69d1afd 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -9,6 +9,7 @@
+       "version": "0.1.0",
+       "dependencies": {
+         "next": "16.5.1",
++        "posthog-js": "1.464.1",
+         "react": "19.3.1",
+         "react-dom": "19.3.1"
+       },
+@@ -907,6 +908,34 @@
+         "node": ">= 10"
+       }
+     },
++    "node_modules/@posthog/browser-common": {
++      "version": "0.16.9",
++      "resolved": "https://registry.npmjs.org/@posthog/browser-common/-/browser-common-0.16.9.tgz",
++      "integrity": "sha512-TGN8/NRwGCA1bYBElAbJk+DLOeFSwpzK/edTfOnE8tdgH/yB+6pukHSP2OzyhzRZCEyopU756jYA/rGd1sIfXQ==",
++      "license": "MIT",
++      "dependencies": {
++        "@posthog/core": "^1.73.6",
++        "@posthog/types": "^1.429.3",
++        "dompurify": "^3.5.0",
++        "fflate": "^0.4.8",
++        "preact": "^10.29.3"
++      }
++    },
++    "node_modules/@posthog/core": {
++      "version": "1.73.6",
++      "resolved": "https://registry.npmjs.org/@posthog/core/-/core-1.73.6.tgz",
++      "integrity": "sha512-GFyJdVwoit9nQ++AAejDMfYBn8bBP3ad1rOtsIGZCFwJaAZeJ1ZF19LOALkTd1W9etytlu5UT9NvT/5gvWW9vw==",
++      "license": "MIT",
++      "dependencies": {
++        "@posthog/types": "^1.429.2"
++      }
++    },
++    "node_modules/@posthog/types": {
++      "version": "1.429.3",
++      "resolved": "https://registry.npmjs.org/@posthog/types/-/types-1.429.3.tgz",
++      "integrity": "sha512-3Zsv3DD4qnoESOfVaPBOmfvtHuQ0cfVsQaQ7kS5FkjW+mzVm3wViKwwM34LXtSXABfOX1676x33RKyKCK3UC5Q==",
++      "license": "MIT"
++    },
+     "node_modules/@swc/helpers": {
+       "version": "0.5.24",
+       "resolved": "https://registry.npmjs.org/@swc/helpers/-/helpers-0.5.24.tgz",
+@@ -943,6 +972,13 @@
+         "@types/react": "^19.3.0"
+       }
+     },
++    "node_modules/@types/trusted-types": {
++      "version": "2.0.7",
++      "resolved": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
++      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/baseline-browser-mapping": {
+       "version": "2.11.43",
+       "resolved": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.43.tgz",
+@@ -981,6 +1017,20 @@
+       "integrity": "sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==",
+       "license": "MIT"
+     },
++    "node_modules/core-js": {
++      "version": "3.51.0",
++      "resolved": "https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz",
++      "integrity": "sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==",
++      "hasInstallScript": true,
++      "license": "MIT",
++      "engines": {
++        "node": "*"
++      },
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/core-js"
++      }
++    },
+     "node_modules/csstype": {
+       "version": "3.2.4",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+@@ -998,6 +1048,21 @@
+         "node": ">=8"
+       }
+     },
++    "node_modules/dompurify": {
++      "version": "3.5.1",
++      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
++      "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
++      "license": "(MPL-2.0 OR Apache-2.0)",
++      "optionalDependencies": {
++        "@types/trusted-types": "^2.0.7"
++      }
++    },
++    "node_modules/fflate": {
++      "version": "0.4.9",
++      "resolved": "https://registry.npmjs.org/fflate/-/fflate-0.4.9.tgz",
++      "integrity": "sha512-zdxgIEddhfsyCaWpJ2SdXEP8ZMrKJ6+5jl4OupODcywU0IhRk6gdXuVGcPICyfx2H97hVK7xmJtRLPjkxAX8Vw==",
++      "license": "MIT"
++    },
+     "node_modules/nanoid": {
+       "version": "3.3.20",
+       "resolved": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+@@ -1104,6 +1169,53 @@
+         "node": "^10 || ^12 || >=14"
+       }
+     },
++    "node_modules/posthog-js": {
++      "version": "1.464.1",
++      "resolved": "https://registry.npmjs.org/posthog-js/-/posthog-js-1.464.1.tgz",
++      "integrity": "sha512-U2sxX8iXd2InfVEBnNzlSLDiexw4mjcF+69J1wvfgc4SWixm4wBL5KZS7Yet35SgYz36GjGg6kxx4rVcAScXAA==",
++      "license": "(Apache-2.0 AND MIT)",
++      "dependencies": {
++        "@posthog/browser-common": "^0.16.9",
++        "@posthog/core": "^1.73.6",
++        "@posthog/types": "^1.429.3",
++        "core-js": "^3.49.0",
++        "dompurify": "^3.5.0",
++        "fflate": "^0.4.8",
++        "preact": "^10.29.3",
++        "web-vitals": "^6.2.1",
++        "web-vitals-soft-navs": "npm:web-vitals@6.2.1"
++      },
++      "peerDependencies": {
++        "@types/react": ">=16.8.0",
++        "react": ">=16.8.0"
++      },
++      "peerDependenciesMeta": {
++        "@types/react": {
++          "optional": true
++        },
++        "react": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/preact": {
++      "version": "10.29.8",
++      "resolved": "https://registry.npmjs.org/preact/-/preact-10.29.8.tgz",
++      "integrity": "sha512-ej2aVZ+vZ8WO7tvlQWRM9N63A0KzF9q4mWJfDUHgYaIofWY9hu74QdnQrjoPMmZi2/nZ5gN0bJCQF49xQqx09Q==",
++      "license": "MIT",
++      "funding": {
++        "type": "opencollective",
++        "url": "https://opencollective.com/preact"
++      },
++      "peerDependencies": {
++        "preact-render-to-string": ">=5"
++      },
++      "peerDependenciesMeta": {
++        "preact-render-to-string": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/react": {
+       "version": "19.3.1",
+       "resolved": "https://registry.npmjs.org/react/-/react-19.3.1.tgz",
+@@ -1253,6 +1365,19 @@
+       "integrity": "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==",
+       "dev": true,
+       "license": "MIT"
++    },
++    "node_modules/web-vitals": {
++      "version": "6.2.3",
++      "resolved": "https://registry.npmjs.org/web-vitals/-/web-vitals-6.2.3.tgz",
++      "integrity": "sha512-Dmy+vdO1UPMqXiAtZSNayhl4f794Bxfd94W4HIj2HlYtczEQfEOon969memlcpcHrTuOKLa5baFjX7WbgmOq+A==",
++      "license": "Apache-2.0"
++    },
++    "node_modules/web-vitals-soft-navs": {
++      "name": "web-vitals",
++      "version": "6.2.1",
++      "resolved": "https://registry.npmjs.org/web-vitals/-/web-vitals-6.2.1.tgz",
++      "integrity": "sha512-rLcLXA2sx6+9dE88NHFubwTtGxpK4yYBLj6qHPdFoCaLr0cXGb4efOqtKLlm4loGA4OEKHIQKMKzZkKyOh5ctw==",
++      "license": "Apache-2.0"
+     }
+   }
+ }
+diff --git a/package.json b/package.json
+index f83c857..4180c65 100644
+--- a/package.json
++++ b/package.json
+@@ -11,6 +11,7 @@
+   },
+   "dependencies": {
+     "next": "16.5.1",
++    "posthog-js": "1.464.1",
+     "react": "19.3.1",
+     "react-dom": "19.3.1"
+   },
+diff --git a/test/analytics.test.ts b/test/analytics.test.ts
+new file mode 100644
+index 0000000..d857189
+--- /dev/null
++++ b/test/analytics.test.ts
+@@ -0,0 +1,35 @@
++// Analytics is off without its one setting, and when on it sends no personal data and records no sessions: npm test
++import assert from 'node:assert/strict';
++import { readFileSync } from 'node:fs';
++import { test } from 'node:test';
++import { analyticsEnabled, beforeSend, cleanUrl, EVENTS, POSTHOG_OPTIONS } from '../lib/analytics.ts';
++
++test('analytics is off unless the build is given a PostHog project key', () => {
++  assert.equal(analyticsEnabled(''), false);
++  assert.equal(analyticsEnabled('undefined'), false);
++  assert.equal(analyticsEnabled('phc_abc123'), true);
++});
++
++test('no session recording, no automatic capture, no cookies, no person records', () => {
++  assert.equal(POSTHOG_OPTIONS.disable_session_recording, true);
++  assert.equal(POSTHOG_OPTIONS.autocapture, false);
++  assert.equal(POSTHOG_OPTIONS.persistence, 'localStorage');
++  assert.equal(POSTHOG_OPTIONS.person_profiles, 'never');
++  assert.equal(POSTHOG_OPTIONS.respect_dnt, true);
++  for (const off of ['capture_heatmaps', 'capture_dead_clicks', 'capture_exceptions', 'capture_performance', 'save_referrer', 'save_campaign_params'] as const)
++    assert.equal(POSTHOG_OPTIONS[off], false, off);
++  for (const on of ['disable_surveys', 'disable_external_dependency_loading', 'advanced_disable_flags', 'mask_all_text'] as const)
++    assert.equal(POSTHOG_OPTIONS[on], true, on);
++});
++
++test('addresses lose their query string and fragment before an event is sent', () => {
++  assert.equal(cleanUrl('https://lukascs.github.io/showcase/?kind=game#x'), 'https://lukascs.github.io/showcase/');
++  const event = beforeSend({ properties: { $current_url: 'https://a.example/p/?email=x@y.z', slug: 'beat-grid' } });
++  assert.deepEqual(event.properties, { $current_url: 'https://a.example/p/', slug: 'beat-grid' });
++});
++
++test('the code never identifies a visitor and sends only the named events', () => {
++  const sources = ['components/analytics.tsx', 'components/demo.tsx', 'components/project-grid.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
++  assert.doesNotMatch(sources, /\.identify\(|\.alias\(|setPersonProperties|startSessionRecording/);
++  assert.deepEqual(Object.values(EVENTS).sort(), ['demo_started', 'filter_used']);
++});
+-- 
+2.43.0
+

@@ -1,0 +1,51 @@
+From 19b435587718ddd141703717030841094d851e34 Mon Sep 17 00:00:00 2001
+From: LukasCS <212008074+LukasCS@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 17:42:33 +0000
+Subject: [PATCH 2/3] README and workflow: analytics is on only when the
+ repository variable POSTHOG_KEY is set
+
+---
+ .github/workflows/pages.yml |  2 ++
+ README.md                   | 13 +++++++++++++
+ 2 files changed, 15 insertions(+)
+
+diff --git a/.github/workflows/pages.yml b/.github/workflows/pages.yml
+index ad78cde..85faaad 100644
+--- a/.github/workflows/pages.yml
++++ b/.github/workflows/pages.yml
+@@ -17,6 +17,8 @@ concurrency:
+ 
+ env:
+   NEXT_TELEMETRY_DISABLED: "1"
++  # Analytics is off unless the repository variable POSTHOG_KEY holds a PostHog project API key.
++  NEXT_PUBLIC_POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+ 
+ jobs:
+   build:
+diff --git a/README.md b/README.md
+index dcfb887..afe91b1 100644
+--- a/README.md
++++ b/README.md
+@@ -25,6 +25,19 @@ Built with Next.js and published as plain files.
+ - **Adding a project is one entry** in `content/projects.ts`, its pictures in `content/shots/`, and its texts in
+   each file of `content/i18n/` (a test fails until every language has them).
+ 
++## Analytics (off unless one setting is given)
++
++The site can send anonymous product analytics to PostHog. It is **off** unless the build gets one setting,
++`NEXT_PUBLIC_POSTHOG_KEY` (a PostHog project API key, which can only send events). In GitHub Actions it comes from the
++repository variable `POSTHOG_KEY`; with the variable empty or missing the pages hold no PostHog call and the browser
++never asks for the PostHog code.
++
++When on, it sends page views and two events: `demo_started` (with the project's slug) and `filter_used` (with the
++filter's kind and whether "runs in the browser" is on). It does not read text from the page, does not identify
++visitors, keeps no cookies (a random id in local storage counts returning visits), drops query strings from
++addresses, honours Do Not Track, and session recording, surveys, heatmaps and feature flags are off. Every option is
++checked in `test/analytics.test.ts`. In the PostHog project, "Discard client IP data" should be turned on as well.
++
+ ## How it is built
+ 
+ ```
+-- 
+2.43.0
+

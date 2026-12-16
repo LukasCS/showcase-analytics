@@ -1,0 +1,102 @@
+From 54e211fefcf8e8d208305ef96ca8b153da0c4a64 Mon Sep 17 00:00:00 2001
+From: LukasCS <212008074+LukasCS@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 17:48:13 +0000
+Subject: [PATCH 3/3] Clean every address in an event, not only five named
+ properties, and drop campaign parameters
+
+A test visit showed posthog-js also sends the first address of the visit as $session_entry_url and the
+referrer as $session_entry_referrer, with their query strings, plus $session_entry_utm_source.
+---
+ README.md              |  2 +-
+ lib/analytics.ts       | 25 +++++++++++++++++++++----
+ test/analytics.test.ts | 24 ++++++++++++++++++++++++
+ 3 files changed, 46 insertions(+), 5 deletions(-)
+
+diff --git a/README.md b/README.md
+index afe91b1..83131ff 100644
+--- a/README.md
++++ b/README.md
+@@ -35,7 +35,7 @@ never asks for the PostHog code.
+ When on, it sends page views and two events: `demo_started` (with the project's slug) and `filter_used` (with the
+ filter's kind and whether "runs in the browser" is on). It does not read text from the page, does not identify
+ visitors, keeps no cookies (a random id in local storage counts returning visits), drops query strings from
+-addresses, honours Do Not Track, and session recording, surveys, heatmaps and feature flags are off. Every option is
++every address it sends and drops campaign parameters, honours Do Not Track, and session recording, surveys, heatmaps and feature flags are off. Every option is
+ checked in `test/analytics.test.ts`. In the PostHog project, "Discard client IP data" should be turned on as well.
+ 
+ ## How it is built
+diff --git a/lib/analytics.ts b/lib/analytics.ts
+index e964652..9e577ef 100644
+--- a/lib/analytics.ts
++++ b/lib/analytics.ts
+@@ -26,11 +26,28 @@ export function cleanUrl(value: unknown): unknown {
+   }
+ }
+ 
+-const URL_PROPERTIES = ['$current_url', '$pathname', '$referrer', '$initial_current_url', '$prev_pageview_pathname'];
++/** Keys of campaign and ad-click parameters. posthog-js copies these from the address into its own properties. */
++const CAMPAIGN_KEY = /(^|_)(utm_[a-z]+|gclid|gad_source|gclsrc|dclid|gbraid|wbraid|fbclid|msclkid|twclid|li_fat_id|mc_cid|igshid|ttclid)$/;
+ 
+-/** Removes query strings from every address in an event before it leaves the browser. */
+-export function beforeSend<T extends { properties?: Record<string, unknown> } | null>(event: T): T {
+-  if (event?.properties) for (const key of URL_PROPERTIES) if (key in event.properties) event.properties[key] = cleanUrl(event.properties[key]);
++function cleanProperties(properties: Record<string, unknown>) {
++  const out: Record<string, unknown> = {};
++  for (const [key, value] of Object.entries(properties)) {
++    if (CAMPAIGN_KEY.test(key)) continue;
++    out[key] = typeof value === 'string' && /^https?:\/\//i.test(value) ? cleanUrl(value) : value;
++  }
++  return out;
++}
++
++/**
++ * Runs on every event before it leaves the browser. Every property that holds a web address loses its query
++ * string and fragment (posthog-js sends the page address under several names, such as $current_url and
++ * $session_entry_url, and the referrer under others), and campaign parameters are dropped.
++ */
++export function beforeSend<T extends { properties?: Record<string, unknown>; $set?: Record<string, unknown>; $set_once?: Record<string, unknown> } | null>(event: T): T {
++  if (!event) return event;
++  if (event.properties) event.properties = cleanProperties(event.properties);
++  if (event.$set) event.$set = cleanProperties(event.$set);
++  if (event.$set_once) event.$set_once = cleanProperties(event.$set_once);
+   return event;
+ }
+ 
+diff --git a/test/analytics.test.ts b/test/analytics.test.ts
+index d857189..446e587 100644
+--- a/test/analytics.test.ts
++++ b/test/analytics.test.ts
+@@ -28,6 +28,30 @@ test('addresses lose their query string and fragment before an event is sent', (
+   assert.deepEqual(event.properties, { $current_url: 'https://a.example/p/', slug: 'beat-grid' });
+ });
+ 
++test('every address in an event loses its query string, and campaign parameters are dropped', () => {
++  const event = beforeSend({
++    properties: {
++      $session_entry_url: 'https://a.example/?utm_source=mail&email=x%40y.z#top',
++      $session_entry_referrer: 'https://news.example/post?id=7',
++      $session_entry_referring_domain: 'news.example',
++      $session_entry_utm_source: 'mail',
++      utm_campaign: 'spring',
++      gclid: 'abc',
++      $pathname: '/projects/beat-grid/',
++      kind: 'game',
++    },
++    $set_once: { $initial_current_url: 'https://a.example/?ref=1', $initial_utm_medium: 'email' },
++  });
++  assert.deepEqual(event.properties, {
++    $session_entry_url: 'https://a.example/',
++    $session_entry_referrer: 'https://news.example/post',
++    $session_entry_referring_domain: 'news.example',
++    $pathname: '/projects/beat-grid/',
++    kind: 'game',
++  });
++  assert.deepEqual(event.$set_once, { $initial_current_url: 'https://a.example/' });
++});
++
+ test('the code never identifies a visitor and sends only the named events', () => {
+   const sources = ['components/analytics.tsx', 'components/demo.tsx', 'components/project-grid.tsx'].map((f) => readFileSync(f, 'utf8')).join('\n');
+   assert.doesNotMatch(sources, /\.identify\(|\.alias\(|setPersonProperties|startSessionRecording/);
+-- 
+2.43.0
+
