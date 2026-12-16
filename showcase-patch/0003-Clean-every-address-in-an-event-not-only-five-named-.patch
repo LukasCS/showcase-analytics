@@ -1,4 +1,4 @@
-From 54e211fefcf8e8d208305ef96ca8b153da0c4a64 Mon Sep 17 00:00:00 2001
+From eb2c65e948e11a9fa85fe77c659d7916698c88af Mon Sep 17 00:00:00 2001
 From: LukasCS <212008074+LukasCS@users.noreply.github.com>
 Date: Wed, 16 Dec 2026 17:48:13 +0000
 Subject: [PATCH 3/3] Clean every address in an event, not only five named
@@ -63,7 +63,7 @@ index e964652..9e577ef 100644
  }
  
 diff --git a/test/analytics.test.ts b/test/analytics.test.ts
-index d857189..446e587 100644
+index bf5dd02..8f7d465 100644
 --- a/test/analytics.test.ts
 +++ b/test/analytics.test.ts
 @@ -28,6 +28,30 @@ test('addresses lose their query string and fragment before an event is sent', (
@@ -73,7 +73,7 @@ index d857189..446e587 100644
 +test('every address in an event loses its query string, and campaign parameters are dropped', () => {
 +  const event = beforeSend({
 +    properties: {
-+      $session_entry_url: 'https://a.example/?utm_source=mail&email=x%40y.z#top',
++      $session_entry_url: 'https://a.example/?utm_source=mail&email=someone%40example.com#top',
 +      $session_entry_referrer: 'https://news.example/post?id=7',
 +      $session_entry_referring_domain: 'news.example',
 +      $session_entry_utm_source: 'mail',
