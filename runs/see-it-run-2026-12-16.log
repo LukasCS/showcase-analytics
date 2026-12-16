@@ -1,0 +1,28 @@
+PASS  the three patches apply to the showcase at its base commit
+PASS  showcase analytics tests pass on the patched clone  (5 passed)
+PASS  all showcase tests pass on the patched clone  (16 passed)
+PASS  harness/showcase-lib/analytics.ts is the patched file, unchanged
+PASS  test pages built from the patched showcase's project list  (test pages for 64 projects in 4 languages in harness/pages/)
+PASS  analytics bundle built with esbuild  (359309 bytes)
+PASS  bundle holds the patched options (session recording off, person profiles never)
+PASS  a visit sends page views, filter_used and demo_started  (5 events: $pageview, demo_started, filter_used)
+PASS  every request to PostHog goes to the event endpoint only (no recording, flags or config calls)  (/ingest/e/)
+PASS  no cookies in the browser and none sent  (0 cookies)
+PASS  the anonymous id stays the same on a second visit
+PASS  no property holds an address with a query string or fragment (the visit's address had an e-mail address in it)
+PASS  no e-mail address anywhere in the events
+PASS  no campaign parameters
+PASS  only known property names
+PASS  no person data: no $set, $set_once or identify, person processing off
+PASS  session recording reported as disabled
+PASS  an automated-looking browser (HeadlessChrome) sends nothing  (0 requests to the stand-in's PostHog address)
+PASS  a browser that says Do Not Track sends nothing  (0 requests to the stand-in's PostHog address)
+PASS  with the key empty nothing is sent and no id is stored  (0 requests to the stand-in's PostHog address)
+PASS  exports/simulated-2026-12-16.csv rebuilds exactly from runs/events.jsonl
+PASS  site/data/report.json rebuilds exactly from the CSV
+PASS  site/data/data.js rebuilds exactly
+PASS  report page opens with no errors
+PASS  report page shows the Simulated data label  (Simulated data: scripted visitors on test pages, not real people)
+PASS  report page draws 4 tiles, 3 funnel steps and 8 retention rows  (4 tiles, 3 steps, 8 rows)
+
+26 of 26 checks passed
