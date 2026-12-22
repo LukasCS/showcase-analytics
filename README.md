@@ -116,3 +116,11 @@ automated (one check confirms that drop).
 
 Invented: the visitors, their clicks and their dates. The project names and slugs are the showcase's own. No
 personal data was collected or used.
+
+## Screenshots
+
+![Showcase analytics 1](shots/showcase-analytics-1.png)
+
+![Showcase analytics 2](shots/showcase-analytics-2.png)
+
+![Showcase analytics 3](shots/showcase-analytics-3.png)
